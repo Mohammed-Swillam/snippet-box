@@ -3,25 +3,25 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
-    "@icons-pack/react-simple-icons": "^4.6.1",
-    "@mdi/js": "^6.1.95",
-    "@mdi/react": "^1.5.0",
-    "@types/node": "^12.20.25",
-    "@types/react": "^17.0.21",
-    "@types/react-dom": "^17.0.9",
-    "@types/react-router-dom": "^5.3.0",
-    "axios": "^0.21.4",
-    "bootstrap": "^5.1.1",
+    "@icons-pack/react-simple-icons": "^4.7.2",
+    "@mdi/js": "^7.4.47",
+    "@mdi/react": "^1.6.1",
+    "@types/node": "^22.0.0",
+    "@types/react": "^17.0.90",
+    "@types/react-dom": "^17.0.26",
+    "@types/react-router-dom": "^5.3.3",
+    "axios": "^1.7.0",
+    "bootstrap": "^5.3.8",
     "clipboard-copy": "^4.0.1",
-    "dayjs": "^1.10.7",
-    "highlight.js": "^11.2.0",
-    "node-sass": "^6.0.1",
+    "dayjs": "^1.11.19",
+    "highlight.js": "^11.11.1",
     "react": "^17.0.2",
     "react-dom": "^17.0.2",
-    "react-markdown": "^7.0.1",
-    "react-router-dom": "^5.3.0",
-    "react-scripts": "4.0.3",
-    "typescript": "^4.4.3"
+    "react-markdown": "^8.0.7",
+    "react-router-dom": "^5.3.4",
+    "react-scripts": "5.0.1",
+    "sass": "^1.96.0",
+    "typescript": "^4.9.5"
   },
   "scripts": {
     "start": "react-scripts start",
@@ -49,6 +49,6 @@
   },
   "proxy": "http://localhost:5000",
   "devDependencies": {
-    "purgecss": "^4.0.3"
+    "purgecss": "^6.0.0"
   }
 }
