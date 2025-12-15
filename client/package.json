@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
-    "@icons-pack/react-simple-icons": "^4.7.2",
     "@mdi/js": "^7.4.47",
     "@mdi/react": "^1.6.1",
     "@types/node": "^22.0.0",
@@ -48,7 +47,5 @@
     ]
   },
   "proxy": "http://localhost:5000",
-  "devDependencies": {
-    "purgecss": "^6.0.0"
-  }
+  "devDependencies": {}
 }
