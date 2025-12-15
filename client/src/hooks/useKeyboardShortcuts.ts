@@ -43,7 +43,7 @@ export const useKeyboardShortcuts = (options: KeyboardShortcutsOptions = {}) => 
 
             // Focus search input after a small delay to ensure navigation completed
             setTimeout(() => {
-                const searchInput = document.querySelector('input[placeholder*="lang:"]') as HTMLInputElement;
+                const searchInput = document.getElementById('global-search-input') as HTMLInputElement;
                 if (searchInput) {
                     searchInput.focus();
                     searchInput.select();
