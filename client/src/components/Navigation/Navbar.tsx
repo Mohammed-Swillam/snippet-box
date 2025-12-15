@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { Route } from '../../typescript/interfaces';
+import { KeyboardShortcutsHelp } from '../UI';
 import routesData from './routes.json';
 
 export const Navbar = (): JSX.Element => {
@@ -17,6 +18,11 @@ export const Navbar = (): JSX.Element => {
             </li>
           ))}
         </ul>
+
+        {/* Right side - Keyboard shortcuts help */}
+        <div className='d-flex align-items-center'>
+          <KeyboardShortcutsHelp />
+        </div>
       </div>
     </nav>
   );
