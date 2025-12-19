@@ -7,6 +7,7 @@ import { errorHandler } from './middleware';
 
 // Routers
 import { snippetRouter } from './routes/snippets';
+import { folderRouter } from './routes/folders';
 import { associateModels } from './db/associateModels';
 
 // Env config
@@ -27,6 +28,7 @@ app.get(/^\/(?!api)/, (req: Request, res: Response) => {
 
 // Routes
 app.use('/api/snippets', snippetRouter);
+app.use('/api/folders', folderRouter);
 
 // Error handler
 app.use(errorHandler);

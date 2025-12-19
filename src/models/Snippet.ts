@@ -6,7 +6,7 @@ const { INTEGER, STRING, DATE, TEXT } = DataTypes;
 
 export interface SnippetInstance
   extends Model<Snippet, SnippetCreationAttributes>,
-    Snippet {}
+  Snippet { }
 
 export const SnippetModel = sequelize.define<SnippetInstance>(
   'Snippet',
@@ -42,6 +42,11 @@ export const SnippetModel = sequelize.define<SnippetInstance>(
       type: INTEGER,
       allowNull: true,
       defaultValue: 0
+    },
+    folderId: {
+      type: INTEGER,
+      allowNull: true,
+      defaultValue: null
     },
     createdAt: {
       type: DATE
