@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { BrowserRouter, Switch, Route } from 'react-router-dom';
 import { Navbar } from './components/Navigation/Navbar';
 import { Sidebar } from './components/Navigation/Sidebar';
@@ -9,11 +10,23 @@ import { useKeyboardShortcuts } from './hooks';
 const AppContent = () => {
   useKeyboardShortcuts();
 
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(250);
+
+  const handleToggleSidebar = () => {
+    setSidebarCollapsed(!sidebarCollapsed);
+  };
+
   return (
     <div className="d-flex flex-column vh-100">
       <Navbar />
       <div className="d-flex flex-grow-1 overflow-hidden">
-        <Sidebar />
+        <Sidebar
+          isCollapsed={sidebarCollapsed}
+          onToggle={handleToggleSidebar}
+          width={sidebarWidth}
+          onWidthChange={setSidebarWidth}
+        />
         <main className="flex-grow-1 overflow-auto">
           <Switch>
             <Route exact path='/' component={Home} />

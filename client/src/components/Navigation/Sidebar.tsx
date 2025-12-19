@@ -1,9 +1,40 @@
-import { useContext, useEffect, useState, useRef, KeyboardEvent } from 'react';
+import { useContext, useEffect, useState, useRef, KeyboardEvent, useCallback } from 'react';
 import Icon from '@mdi/react';
-import { mdiFolder, mdiFolderOutline, mdiPlus, mdiDotsVertical, mdiPencil, mdiTrashCan, mdiDrag } from '@mdi/js';
+import { mdiFolder, mdiFolderOutline, mdiPlus, mdiChevronLeft, mdiChevronRight, mdiDrag } from '@mdi/js';
 import { FoldersContext } from '../../store';
+import { Folder } from '../../typescript/interfaces';
+import { SortableFolderItem } from './SortableFolderItem';
 
-export const Sidebar = (): JSX.Element => {
+// @dnd-kit imports
+import {
+    DndContext,
+    DragOverlay,
+    closestCenter,
+    KeyboardSensor,
+    PointerSensor,
+    useSensor,
+    useSensors,
+    DragStartEvent,
+    DragEndEvent,
+    DragCancelEvent,
+    Announcements,
+    UniqueIdentifier
+} from '@dnd-kit/core';
+import {
+    SortableContext,
+    sortableKeyboardCoordinates,
+    verticalListSortingStrategy
+} from '@dnd-kit/sortable';
+import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
+
+interface SidebarProps {
+    isCollapsed?: boolean;
+    onToggle?: () => void;
+    width?: number;
+    onWidthChange?: (width: number) => void;
+}
+
+export const Sidebar = ({ isCollapsed = false, onToggle, width = 250, onWidthChange }: SidebarProps): JSX.Element => {
     const {
         folders,
         selectedFolderId,
@@ -21,11 +52,51 @@ export const Sidebar = (): JSX.Element => {
     const [newFolderName, setNewFolderName] = useState('');
     const [editingId, setEditingId] = useState<number | null>(null);
     const [editingName, setEditingName] = useState('');
-    const [contextMenuId, setContextMenuId] = useState<number | null>(null);
-    const [draggedId, setDraggedId] = useState<number | null>(null);
+    const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
+    const [isResizing, setIsResizing] = useState(false);
 
     const newFolderInputRef = useRef<HTMLInputElement>(null);
-    const editInputRef = useRef<HTMLInputElement>(null);
+    const sidebarRef = useRef<HTMLElement>(null);
+
+    // Configure sensors with activation constraints
+    const sensors = useSensors(
+        useSensor(PointerSensor, {
+            activationConstraint: {
+                distance: 8, // 8px movement before drag starts
+            },
+        }),
+        useSensor(KeyboardSensor, {
+            coordinateGetter: sortableKeyboardCoordinates,
+        })
+    );
+
+    // Accessibility announcements
+    const announcements: Announcements = {
+        onDragStart({ active }) {
+            const folder = folders.find(f => f.id === active.id);
+            const index = folders.findIndex(f => f.id === active.id);
+            return `Lifted ${folder?.name || 'folder'}, position ${index + 1} of ${folders.length}`;
+        },
+        onDragOver({ active, over }) {
+            if (over) {
+                const overIndex = folders.findIndex(f => f.id === over.id);
+                return `Moved to position ${overIndex + 1} of ${folders.length}`;
+            }
+            return '';
+        },
+        onDragEnd({ active, over }) {
+            if (over && active.id !== over.id) {
+                const folder = folders.find(f => f.id === active.id);
+                const newIndex = folders.findIndex(f => f.id === over.id);
+                return `Dropped ${folder?.name || 'folder'} at position ${newIndex + 1}`;
+            }
+            return 'Dropped';
+        },
+        onDragCancel({ active }) {
+            const folder = folders.find(f => f.id === active.id);
+            return `Cancelled dragging ${folder?.name || 'folder'}`;
+        },
+    };
 
     useEffect(() => {
         getFolders();
@@ -37,13 +108,35 @@ export const Sidebar = (): JSX.Element => {
         }
     }, [isCreating]);
 
-    useEffect(() => {
-        if (editingId && editInputRef.current) {
-            editInputRef.current.focus();
-            editInputRef.current.select();
-        }
-    }, [editingId]);
+    // Resize handlers
+    const handleMouseDown = useCallback((e: React.MouseEvent) => {
+        e.preventDefault();
+        setIsResizing(true);
+    }, []);
 
+    useEffect(() => {
+        const handleMouseMove = (e: MouseEvent) => {
+            if (!isResizing) return;
+            const newWidth = Math.max(180, Math.min(400, e.clientX));
+            onWidthChange?.(newWidth);
+        };
+
+        const handleMouseUp = () => {
+            setIsResizing(false);
+        };
+
+        if (isResizing) {
+            document.addEventListener('mousemove', handleMouseMove);
+            document.addEventListener('mouseup', handleMouseUp);
+        }
+
+        return () => {
+            document.removeEventListener('mousemove', handleMouseMove);
+            document.removeEventListener('mouseup', handleMouseUp);
+        };
+    }, [isResizing, onWidthChange]);
+
+    // Folder CRUD handlers
     const handleCreateFolder = () => {
         if (newFolderName.trim()) {
             createFolder(newFolderName.trim());
@@ -70,52 +163,95 @@ export const Sidebar = (): JSX.Element => {
         }
     };
 
-    const startEdit = (folder: { id: number; name: string }) => {
+    const startEdit = (folder: Folder) => {
         setEditingId(folder.id);
         setEditingName(folder.name);
-        setContextMenuId(null);
     };
 
     const handleDelete = (id: number) => {
-        setContextMenuId(null);
         deleteFolder(id);
     };
 
-    const handleDragStart = (e: React.DragEvent, id: number) => {
-        setDraggedId(id);
-        e.dataTransfer.effectAllowed = 'move';
+    // Drag handlers
+    const handleDragStart = (event: DragStartEvent) => {
+        setActiveId(event.active.id);
     };
 
-    const handleDragOver = (e: React.DragEvent) => {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-    };
+    const handleDragEnd = (event: DragEndEvent) => {
+        const { active, over } = event;
+        setActiveId(null);
 
-    const handleDrop = (e: React.DragEvent, targetId: number) => {
-        e.preventDefault();
-        if (draggedId && draggedId !== targetId) {
-            const folderIds = folders.map(f => f.id);
-            const draggedIndex = folderIds.indexOf(draggedId);
-            const targetIndex = folderIds.indexOf(targetId);
+        if (over && active.id !== over.id) {
+            const oldIndex = folders.findIndex(f => f.id === active.id);
+            const newIndex = folders.findIndex(f => f.id === over.id);
 
-            folderIds.splice(draggedIndex, 1);
-            folderIds.splice(targetIndex, 0, draggedId);
+            const newFolderIds = folders.map(f => f.id);
+            newFolderIds.splice(oldIndex, 1);
+            newFolderIds.splice(newIndex, 0, active.id as number);
 
-            reorderFolders(folderIds);
+            // Fire orderChanged callback (via reorderFolders)
+            reorderFolders(newFolderIds);
         }
-        setDraggedId(null);
     };
 
+    const handleDragCancel = (event: DragCancelEvent) => {
+        setActiveId(null);
+    };
+
+    const activeFolder = activeId ? folders.find(f => f.id === activeId) : null;
     const totalSnippets = folders.reduce((sum, f) => sum + f.snippetCount, 0) + uncategorizedCount;
+
+    // Collapsed view
+    if (isCollapsed) {
+        return (
+            <aside
+                className="sidebar bg-dark border-end border-secondary h-100 d-flex flex-column align-items-center py-3"
+                style={{ width: '50px', minHeight: 'calc(100vh - 60px)', flexShrink: 0 }}
+            >
+                <button
+                    className="btn btn-sm btn-outline-secondary p-1 d-flex align-items-center justify-content-center mb-3"
+                    style={{ width: '32px', height: '32px' }}
+                    onClick={onToggle}
+                    title="Expand sidebar"
+                >
+                    <Icon path={mdiChevronRight} size={0.8} />
+                </button>
+                <Icon path={mdiFolder} size={1} className="text-secondary" title="Folders" />
+            </aside>
+        );
+    }
 
     return (
         <aside
-            className="sidebar bg-dark border-end border-secondary h-100"
-            style={{ width: '250px', minHeight: 'calc(100vh - 60px)' }}
+            ref={sidebarRef}
+            className="sidebar bg-dark border-end border-secondary h-100 position-relative"
+            style={{ width: `${width}px`, minHeight: 'calc(100vh - 60px)', flexShrink: 0 }}
         >
+            {/* Resize Handle */}
+            <div
+                className="resize-handle position-absolute top-0 end-0 h-100"
+                style={{
+                    width: '4px',
+                    cursor: 'col-resize',
+                    backgroundColor: isResizing ? 'rgba(74, 222, 128, 0.5)' : 'transparent',
+                    zIndex: 10
+                }}
+                onMouseDown={handleMouseDown}
+            />
+
             {/* Header */}
             <div className="d-flex justify-content-between align-items-center p-3 border-bottom border-secondary">
-                <span className="text-light fw-bold small text-uppercase">Folders</span>
+                <div className="d-flex align-items-center">
+                    <button
+                        className="btn btn-sm btn-outline-secondary p-1 d-flex align-items-center justify-content-center me-2"
+                        style={{ width: '24px', height: '24px' }}
+                        onClick={onToggle}
+                        title="Collapse sidebar"
+                    >
+                        <Icon path={mdiChevronLeft} size={0.6} />
+                    </button>
+                    <span className="text-light fw-bold small text-uppercase">Folders</span>
+                </div>
                 <button
                     className="btn btn-sm btn-outline-success p-1 d-flex align-items-center justify-content-center"
                     style={{ width: '24px', height: '24px' }}
@@ -127,97 +263,78 @@ export const Sidebar = (): JSX.Element => {
             </div>
 
             {/* Folder List */}
-            <div className="p-2">
+            <div className="p-2 folder-list" style={{ overflowY: 'auto', maxHeight: 'calc(100vh - 140px)' }}>
                 {/* All Snippets */}
                 <div
                     className={`d-flex align-items-center p-2 rounded cursor-pointer mb-1 ${selectedFolderId === null ? 'bg-success bg-opacity-25 text-success' : 'text-light hover-bg'
                         }`}
                     onClick={() => selectFolder(null)}
                     style={{ cursor: 'pointer' }}
+                    role="button"
+                    tabIndex={0}
                 >
                     <Icon path={mdiFolder} size={0.8} className="me-2" />
                     <span className="flex-grow-1 small">All Snippets</span>
                     <span className="badge bg-secondary small">{totalSnippets}</span>
                 </div>
 
-                {/* Folders */}
-                {folders.map(folder => (
-                    <div
-                        key={folder.id}
-                        className={`d-flex align-items-center p-2 rounded mb-1 ${selectedFolderId === folder.id ? 'bg-success bg-opacity-25 text-success' : 'text-light'
-                            } ${draggedId === folder.id ? 'opacity-50' : ''}`}
-                        onClick={() => selectFolder(folder.id)}
-                        onDragOver={handleDragOver}
-                        onDrop={(e) => handleDrop(e, folder.id)}
-                        style={{ cursor: 'pointer', position: 'relative' }}
+                {/* Sortable Folders */}
+                <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragStart={handleDragStart}
+                    onDragEnd={handleDragEnd}
+                    onDragCancel={handleDragCancel}
+                    modifiers={[restrictToVerticalAxis]}
+                    accessibility={{ announcements }}
+                >
+                    <SortableContext
+                        items={folders.map(f => f.id)}
+                        strategy={verticalListSortingStrategy}
                     >
-                        {/* Drag Handle */}
-                        <div
-                            draggable
-                            onDragStart={(e) => handleDragStart(e, folder.id)}
-                            className="drag-handle me-1 text-secondary"
-                            style={{ cursor: 'grab' }}
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <Icon path={mdiDrag} size={0.7} />
-                        </div>
-
-                        <Icon path={mdiFolderOutline} size={0.8} className="me-2" />
-
-                        {editingId === folder.id ? (
-                            <input
-                                ref={editInputRef}
-                                type="text"
-                                className="form-control form-control-sm bg-dark text-light border-secondary"
-                                value={editingName}
-                                onChange={(e) => setEditingName(e.target.value)}
-                                onKeyDown={handleEditKeyDown}
-                                onBlur={() => setEditingId(null)}
-                                onClick={(e) => e.stopPropagation()}
+                        {folders.map(folder => (
+                            <SortableFolderItem
+                                key={folder.id}
+                                folder={folder}
+                                isSelected={selectedFolderId === folder.id}
+                                isEditing={editingId === folder.id}
+                                editingName={editingName}
+                                onSelect={() => selectFolder(folder.id)}
+                                onEditNameChange={setEditingName}
+                                onEditKeyDown={handleEditKeyDown}
+                                onEditBlur={() => setEditingId(null)}
+                                onStartEdit={() => startEdit(folder)}
+                                onDelete={() => handleDelete(folder.id)}
                             />
-                        ) : (
-                            <>
-                                <span className="flex-grow-1 small text-truncate">{folder.name}</span>
-                                <span className="badge bg-secondary small me-1">{folder.snippetCount}</span>
+                        ))}
+                    </SortableContext>
 
-                                {/* Context Menu Button */}
-                                <button
-                                    className="btn btn-sm p-0 text-secondary border-0"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setContextMenuId(contextMenuId === folder.id ? null : folder.id);
-                                    }}
-                                >
-                                    <Icon path={mdiDotsVertical} size={0.6} />
-                                </button>
-
-                                {/* Context Menu */}
-                                {contextMenuId === folder.id && (
-                                    <div
-                                        className="position-absolute bg-dark border border-secondary rounded shadow-lg"
-                                        style={{ top: '100%', right: 0, zIndex: 1000, minWidth: '120px' }}
-                                        onClick={(e) => e.stopPropagation()}
-                                    >
-                                        <button
-                                            className="btn btn-sm w-100 d-flex align-items-center text-light px-3 py-2 border-0"
-                                            onClick={() => startEdit(folder)}
-                                        >
-                                            <Icon path={mdiPencil} size={0.6} className="me-2" />
-                                            Rename
-                                        </button>
-                                        <button
-                                            className="btn btn-sm w-100 d-flex align-items-center text-danger px-3 py-2 border-0"
-                                            onClick={() => handleDelete(folder.id)}
-                                        >
-                                            <Icon path={mdiTrashCan} size={0.6} className="me-2" />
-                                            Delete
-                                        </button>
-                                    </div>
-                                )}
-                            </>
-                        )}
-                    </div>
-                ))}
+                    {/* Drag Overlay - elevated dragging visual */}
+                    <DragOverlay dropAnimation={{
+                        duration: 200,
+                        easing: 'cubic-bezier(0.18, 0.67, 0.6, 1.22)',
+                    }}>
+                        {activeFolder ? (
+                            <div
+                                className="d-flex align-items-center p-2 rounded bg-dark text-light shadow-lg"
+                                style={{
+                                    transform: 'scale(1.02)',
+                                    boxShadow: '0 10px 30px rgba(0, 0, 0, 0.4)',
+                                    border: '1px solid rgba(74, 222, 128, 0.5)',
+                                    opacity: 0.95,
+                                    width: `${width - 20}px`
+                                }}
+                            >
+                                <div className="me-1 text-success">
+                                    <Icon path={mdiDrag} size={0.7} />
+                                </div>
+                                <Icon path={mdiFolderOutline} size={0.8} className="me-2" />
+                                <span className="flex-grow-1 small text-truncate">{activeFolder.name}</span>
+                                <span className="badge bg-secondary small">{activeFolder.snippetCount}</span>
+                            </div>
+                        ) : null}
+                    </DragOverlay>
+                </DndContext>
 
                 {/* Uncategorized */}
                 {uncategorizedCount > 0 && (
@@ -226,6 +343,8 @@ export const Sidebar = (): JSX.Element => {
                             }`}
                         onClick={() => selectFolder(-1)}
                         style={{ cursor: 'pointer' }}
+                        role="button"
+                        tabIndex={0}
                     >
                         <Icon path={mdiFolderOutline} size={0.8} className="me-2" />
                         <span className="flex-grow-1 small">Uncategorized</span>
@@ -262,13 +381,37 @@ export const Sidebar = (): JSX.Element => {
             </div>
 
             <style>{`
-        .hover-bg:hover {
-          background-color: rgba(255, 255, 255, 0.05);
-        }
-        .drag-handle:hover {
-          color: var(--bs-light) !important;
-        }
-      `}</style>
+                .hover-bg:hover {
+                    background-color: rgba(255, 255, 255, 0.05);
+                }
+                .drag-handle:hover {
+                    color: var(--bs-success) !important;
+                }
+                .drag-handle:focus {
+                    outline: 2px solid rgba(74, 222, 128, 0.5);
+                    outline-offset: 2px;
+                    border-radius: 4px;
+                }
+                .folder-row {
+                    transition: transform 200ms ease, opacity 200ms ease;
+                }
+                .resize-handle:hover {
+                    background-color: rgba(74, 222, 128, 0.3) !important;
+                }
+                .folder-list::-webkit-scrollbar {
+                    width: 6px;
+                }
+                .folder-list::-webkit-scrollbar-track {
+                    background: transparent;
+                }
+                .folder-list::-webkit-scrollbar-thumb {
+                    background: rgba(255, 255, 255, 0.2);
+                    border-radius: 3px;
+                }
+                .folder-list::-webkit-scrollbar-thumb:hover {
+                    background: rgba(255, 255, 255, 0.3);
+                }
+            `}</style>
         </aside>
     );
 };
