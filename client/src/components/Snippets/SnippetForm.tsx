@@ -6,7 +6,7 @@ import {
   useContext,
   useEffect
 } from 'react';
-import { SnippetsContext } from '../../store';
+import { SnippetsContext, FoldersContext } from '../../store';
 import { NewSnippet } from '../../typescript/interfaces';
 import { Button, Card } from '../UI';
 
@@ -18,6 +18,7 @@ export const SnippetForm = (props: Props): JSX.Element => {
   const { inEdit = false } = props;
   const { createSnippet, currentSnippet, updateSnippet } =
     useContext(SnippetsContext);
+  const { folders, getFolders } = useContext(FoldersContext);
 
   const [formData, setFormData] = useState<NewSnippet>({
     title: '',
@@ -26,8 +27,13 @@ export const SnippetForm = (props: Props): JSX.Element => {
     code: '',
     docs: '',
     isPinned: false,
-    tags: []
+    tags: [],
+    folderId: null
   });
+
+  useEffect(() => {
+    getFolders();
+  }, []);
 
   useEffect(() => {
     if (inEdit) {
@@ -38,11 +44,15 @@ export const SnippetForm = (props: Props): JSX.Element => {
   }, [currentSnippet]);
 
   const inputHandler = (
-    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
+    const value = e.target.name === 'folderId'
+      ? (e.target.value === '' ? null : parseInt(e.target.value, 10))
+      : e.target.value;
+
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [e.target.name]: value
     });
   };
 
@@ -145,6 +155,30 @@ export const SnippetForm = (props: Props): JSX.Element => {
               <div className='form-text'>
                 Tags should be separated with a comma. Language tag will be
                 added automatically
+              </div>
+            </div>
+
+            {/* FOLDER */}
+            <div className='mb-3'>
+              <label htmlFor='folderId' className='form-label'>
+                Folder
+              </label>
+              <select
+                className='form-select'
+                id='folderId'
+                name='folderId'
+                value={formData.folderId || ''}
+                onChange={e => inputHandler(e)}
+              >
+                <option value=''>No folder (Uncategorized)</option>
+                {folders.map(folder => (
+                  <option key={folder.id} value={folder.id}>
+                    {folder.name}
+                  </option>
+                ))}
+              </select>
+              <div className='form-text'>
+                Optionally organize this snippet into a folder
               </div>
             </div>
             <hr />

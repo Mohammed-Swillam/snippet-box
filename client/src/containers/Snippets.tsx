@@ -1,5 +1,5 @@
-import { useEffect, useContext, useState, Fragment } from 'react';
-import { SnippetsContext } from '../store';
+import { useEffect, useContext, useState, Fragment, useMemo } from 'react';
+import { SnippetsContext, FoldersContext } from '../store';
 import { SnippetGrid } from '../components/Snippets/SnippetGrid';
 import { Button, Card, EmptyState, Layout } from '../components/UI';
 import { Snippet } from '../typescript/interfaces';
@@ -7,28 +7,44 @@ import { Snippet } from '../typescript/interfaces';
 export const Snippets = (): JSX.Element => {
   const { snippets, tagCount, getSnippets, countTags } =
     useContext(SnippetsContext);
+  const { selectedFolderId } = useContext(FoldersContext);
 
   const [filter, setFilter] = useState<string | null>(null);
-  const [localSnippets, setLocalSnippets] = useState<Snippet[]>([]);
 
   useEffect(() => {
     getSnippets();
     countTags();
   }, []);
 
-  useEffect(() => {
-    setLocalSnippets([...snippets]);
-  }, [snippets]);
+  // Filter snippets by selected folder first, then by tag
+  const filteredSnippets = useMemo(() => {
+    let result = [...snippets];
+
+    // Apply folder filter
+    if (selectedFolderId !== null) {
+      if (selectedFolderId === -1) {
+        // Uncategorized: snippets without a folder
+        result = result.filter(s => !s.folderId);
+      } else {
+        // Specific folder
+        result = result.filter(s => s.folderId === selectedFolderId);
+      }
+    }
+
+    // Apply tag filter
+    if (filter) {
+      result = result.filter(s => s.tags.includes(filter));
+    }
+
+    return result;
+  }, [snippets, selectedFolderId, filter]);
 
   const filterHandler = (tag: string) => {
     setFilter(tag);
-    const filteredSnippets = snippets.filter(s => s.tags.includes(tag));
-    setLocalSnippets(filteredSnippets);
   };
 
   const clearFilterHandler = () => {
     setFilter(null);
-    setLocalSnippets([...snippets]);
   };
 
   return (
@@ -54,9 +70,8 @@ export const Snippets = (): JSX.Element => {
                   return (
                     <div
                       key={idx}
-                      className={`d-flex justify-content-between cursor-pointer ${
-                        isActiveFilter && 'text-success'
-                      }`}
+                      className={`d-flex justify-content-between cursor-pointer ${isActiveFilter && 'text-success'
+                        }`}
                       onClick={() => filterHandler(tag.name)}
                     >
                       <span>{tag.name}</span>
@@ -77,7 +92,7 @@ export const Snippets = (): JSX.Element => {
             </Card>
           </div>
           <div className='col-12 col-md-8 col-lg-9'>
-            <SnippetGrid snippets={localSnippets} />
+            <SnippetGrid snippets={filteredSnippets} />
           </div>
         </Fragment>
       )}
