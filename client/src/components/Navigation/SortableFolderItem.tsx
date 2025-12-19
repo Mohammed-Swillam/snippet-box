@@ -2,7 +2,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import Icon from '@mdi/react';
 import { mdiFolderOutline, mdiDotsVertical, mdiPencil, mdiTrashCan, mdiDrag } from '@mdi/js';
-import { KeyboardEvent, useRef, useState, useEffect } from 'react';
+import { KeyboardEvent, useRef, useEffect } from 'react';
 import { Folder } from '../../typescript/interfaces';
 
 interface SortableFolderItemProps {
@@ -10,12 +10,14 @@ interface SortableFolderItemProps {
     isSelected: boolean;
     isEditing: boolean;
     editingName: string;
+    isContextMenuOpen: boolean;
     onSelect: () => void;
     onEditNameChange: (name: string) => void;
     onEditKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
     onEditBlur: () => void;
     onStartEdit: () => void;
     onDelete: () => void;
+    onContextMenuToggle: (folderId: number | null) => void;
 }
 
 export const SortableFolderItem = ({
@@ -23,14 +25,15 @@ export const SortableFolderItem = ({
     isSelected,
     isEditing,
     editingName,
+    isContextMenuOpen,
     onSelect,
     onEditNameChange,
     onEditKeyDown,
     onEditBlur,
     onStartEdit,
-    onDelete
+    onDelete,
+    onContextMenuToggle
 }: SortableFolderItemProps): JSX.Element => {
-    const [contextMenuOpen, setContextMenuOpen] = useState(false);
     const editInputRef = useRef<HTMLInputElement>(null);
 
     const {
@@ -62,7 +65,7 @@ export const SortableFolderItem = ({
         opacity: isDragging ? 0.4 : 1,
         cursor: 'pointer',
         position: 'relative' as const,
-        zIndex: isDragging ? 1 : 0
+        zIndex: isDragging ? 1 : (isContextMenuOpen ? 100 : 0)
     };
 
     return (
@@ -113,7 +116,7 @@ export const SortableFolderItem = ({
                         className="btn btn-sm p-0 text-secondary border-0"
                         onClick={(e) => {
                             e.stopPropagation();
-                            setContextMenuOpen(!contextMenuOpen);
+                            onContextMenuToggle(isContextMenuOpen ? null : folder.id);
                         }}
                         aria-label={`Actions for ${folder.name}`}
                     >
@@ -121,33 +124,57 @@ export const SortableFolderItem = ({
                     </button>
 
                     {/* Context Menu */}
-                    {contextMenuOpen && (
-                        <div
-                            className="position-absolute bg-dark border border-secondary rounded shadow-lg"
-                            style={{ top: '100%', right: 0, zIndex: 1000, minWidth: '120px' }}
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <button
-                                className="btn btn-sm w-100 d-flex align-items-center text-light px-3 py-2 border-0"
-                                onClick={() => {
-                                    setContextMenuOpen(false);
-                                    onStartEdit();
+                    {isContextMenuOpen && (
+                        <>
+                            {/* Backdrop to close menu when clicking outside */}
+                            <div
+                                className="position-fixed top-0 start-0 w-100 h-100"
+                                style={{ zIndex: 999 }}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onContextMenuToggle(null);
                                 }}
-                            >
-                                <Icon path={mdiPencil} size={0.6} className="me-2" />
-                                Rename
-                            </button>
-                            <button
-                                className="btn btn-sm w-100 d-flex align-items-center text-danger px-3 py-2 border-0"
-                                onClick={() => {
-                                    setContextMenuOpen(false);
-                                    onDelete();
+                            />
+                            <div
+                                className="position-absolute rounded shadow-lg overflow-hidden"
+                                style={{
+                                    top: '100%',
+                                    right: 0,
+                                    zIndex: 1000,
+                                    minWidth: '130px',
+                                    backgroundColor: '#1a1a2e',
+                                    border: '1px solid #3a3a5a'
                                 }}
+                                onClick={(e) => e.stopPropagation()}
                             >
-                                <Icon path={mdiTrashCan} size={0.6} className="me-2" />
-                                Delete
-                            </button>
-                        </div>
+                                <button
+                                    className="btn btn-sm w-100 d-flex align-items-center text-light px-3 py-2 border-0 menu-item"
+                                    style={{ backgroundColor: 'transparent' }}
+                                    onClick={() => {
+                                        onContextMenuToggle(null);
+                                        onStartEdit();
+                                    }}
+                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#2a2a4e'}
+                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                >
+                                    <Icon path={mdiPencil} size={0.6} className="me-2" />
+                                    Rename
+                                </button>
+                                <button
+                                    className="btn btn-sm w-100 d-flex align-items-center text-danger px-3 py-2 border-0 menu-item"
+                                    style={{ backgroundColor: 'transparent' }}
+                                    onClick={() => {
+                                        onContextMenuToggle(null);
+                                        onDelete();
+                                    }}
+                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#2a2a4e'}
+                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                >
+                                    <Icon path={mdiTrashCan} size={0.6} className="me-2" />
+                                    Delete
+                                </button>
+                            </div>
+                        </>
                     )}
                 </>
             )}

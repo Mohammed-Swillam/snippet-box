@@ -54,6 +54,7 @@ export const Sidebar = ({ isCollapsed = false, onToggle, width = 250, onWidthCha
     const [editingName, setEditingName] = useState('');
     const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
     const [isResizing, setIsResizing] = useState(false);
+    const [contextMenuFolderId, setContextMenuFolderId] = useState<number | null>(null);
 
     const newFolderInputRef = useRef<HTMLInputElement>(null);
     const sidebarRef = useRef<HTMLElement>(null);
@@ -299,12 +300,14 @@ export const Sidebar = ({ isCollapsed = false, onToggle, width = 250, onWidthCha
                                 isSelected={selectedFolderId === folder.id}
                                 isEditing={editingId === folder.id}
                                 editingName={editingName}
+                                isContextMenuOpen={contextMenuFolderId === folder.id}
                                 onSelect={() => selectFolder(folder.id)}
                                 onEditNameChange={setEditingName}
                                 onEditKeyDown={handleEditKeyDown}
                                 onEditBlur={() => setEditingId(null)}
                                 onStartEdit={() => startEdit(folder)}
                                 onDelete={() => handleDelete(folder.id)}
+                                onContextMenuToggle={setContextMenuFolderId}
                             />
                         ))}
                     </SortableContext>
